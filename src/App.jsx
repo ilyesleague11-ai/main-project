@@ -1,122 +1,101 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import Lenis from 'lenis';
+import IntroSection from './components/intro/IntroSection.jsx';
+import WebsiteContent from './components/website/WebsiteContent.jsx';
+import LoadingOverlay from './components/LoadingOverlay.jsx';
+import { useDeviceProfile } from './utils/device.js';
+import { scrollState } from './state/scrollState.js';
 
-function App() {
-  const [count, setCount] = useState(0)
+gsap.registerPlugin(ScrollTrigger);
+
+export default function App() {
+  const device = useDeviceProfile();
+  const [sceneReady, setSceneReady] = useState(false);
+
+  // Ref to the WebsiteContent reveal mask animated directly by the single IntroSection timeline
+  const websiteRevealRef = useRef(null);
+  const websiteHeroRef = useRef(null);
+
+  const handleSceneReady = useCallback(() => {
+    setSceneReady(true);
+  }, []);
+
+  // Synchronize reduced-motion preference into shared scrollState
+  useEffect(() => {
+    scrollState.reducedMotion = device.reducedMotion;
+  }, [device.reducedMotion]);
+
+  // Initialize Lenis smooth scrolling with native fallback and prefers-reduced-motion respect
+  useEffect(() => {
+    if (device.reducedMotion) {
+      ScrollTrigger.refresh();
+      return undefined;
+    }
+
+    let lenis;
+    let tickerFn;
+
+    try {
+      lenis = new Lenis({
+        duration: 1.25,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        smoothWheel: true,
+        smoothTouch: false,
+        wheelMultiplier: 0.9,
+      });
+
+      lenis.on('scroll', ScrollTrigger.update);
+
+      tickerFn = (time) => {
+        lenis.raf(time * 1000);
+      };
+      gsap.ticker.add(tickerFn);
+      gsap.ticker.lagSmoothing(0);
+    } catch {
+      // Fallback gracefully to native scrolling
+    }
+
+    return () => {
+      if (tickerFn) gsap.ticker.remove(tickerFn);
+      if (lenis) lenis.destroy();
+    };
+  }, [device.reducedMotion]);
+
+  // Intro track = 1000svh (900svh scroll travel + 100svh pinned stage)
+  // Reduced motion uses a gentle compact 240svh track (140svh scroll travel)
+  const introTrackHeight = device.reducedMotion ? '240svh' : '1000svh';
+  const bottomSpacerPadding = device.reducedMotion ? '140svh' : '900svh';
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="relative w-full bg-void text-slate-100">
+      <LoadingOverlay ready={sceneReady} />
 
-      <div className="ticks"></div>
+      {/*
+        Layout architecture:
+        - WebsiteContent sits inside a sticky top-0 layer with bottom padding equal to the
+          intro scroll distance (900svh). It stays mounted and locked behind the Earth from t=0,
+          then begins scrolling naturally down through Before / During / After at p = 1.0 with zero jump.
+        - IntroSection spans the top 1000svh above it, holding the sticky 100svh 3D Earth stage.
+      */}
+      <div
+        className="relative w-full"
+        style={{ paddingBottom: bottomSpacerPadding }}
+      >
+        <WebsiteContent
+          revealRef={websiteRevealRef}
+          heroRef={websiteHeroRef}
+        />
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+        <IntroSection
+          trackHeight={introTrackHeight}
+          device={device}
+          websiteRevealRef={websiteRevealRef}
+          websiteHeroRef={websiteHeroRef}
+          onSceneReady={handleSceneReady}
+        />
+      </div>
+    </div>
+  );
 }
-
-export default App
