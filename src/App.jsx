@@ -1,12 +1,13 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import EarthquakeOceanApocalypse from './components/EarthquakeOceanApocalypse.jsx';
 import IntroSection from './components/intro/IntroSection.jsx';
-import WebsiteContent from './components/website/WebsiteContent.jsx';
 import LoadingOverlay from './components/LoadingOverlay.jsx';
-import { useDeviceProfile } from './utils/device.js';
+import WebsiteContent from './components/website/WebsiteContent.jsx';
 import { scrollState } from './state/scrollState.js';
+import { useDeviceProfile } from './utils/device.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -96,6 +97,8 @@ export default function App() {
           onSceneReady={handleSceneReady}
         />
       </div>
+      <EarthquakeOceanApocalypse />
     </div>
+    
   );
 }
